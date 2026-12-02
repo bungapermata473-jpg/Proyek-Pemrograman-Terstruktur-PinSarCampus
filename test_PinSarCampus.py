@@ -1,38 +1,43 @@
 import unittest
-from service import cari_inventaris, validasi_input_barang
+import service
+import storage
 
 class TestPinSarCampus(unittest.TestCase):
     
     def setUp(self):
-        # Data dummy untuk pengujian
-        self.sample_data = [
-            {"id": "INV001", "nama": "Proyektor Epson", "jenis": "Elektronik", "status": True},
-            {"id": "INV002", "nama": "Kamera Canon", "jenis": "Elektronik", "status": True},
-            {"id": "INV003", "nama": "Aula Utama", "jenis": "Ruangan", "status": True}
-        ]
+        """Persiapan data sampel sebelum pengujian."""
+        storage.simpan_data([
+            {"ID": "INV001", "Nama Barang": "Proyektor Epson", "Jenis": "Elektronik", "Status": "Tersedia", "Tanggal Pinjam": "2026-06-01", "Tanggal Kembali": "2026-06-03"},
+            {"ID": "INV002", "Nama Barang": "Meja Rapat", "Jenis": "Furniture", "Status": "Tersedia", "Tanggal Pinjam": "-", "Tanggal Kembali": "-"}
+        ])
 
-    def test_cari_inventaris_ditemukan(self):
-        # Menguji pencarian barang yang ada
-        hasil = cari_inventaris(self.sample_data, "Proyektor")
+    def test_muat_data(self):
+        data = storage.muat_data()
+        self.assertGreaterEqual(len(data), 2)
+        self.assertEqual(data[0]["Nama Barang"], "Proyektor Epson")
+
+    def test_tambah_inventaris_dengan_tanggal(self):
+        item_baru = service.tambah_inventaris("Aula Utama", "Ruangan", "Tersedia", "2026-07-10", "2026-07-12")
+        self.assertEqual(item_baru["Nama Barang"], "Aula Utama")
+        self.assertEqual(item_baru["Tanggal Pinjam"], "2026-07-10")
+
+    def test_update_inventaris(self):
+        service.update_inventaris("INV002", "Meja Kayu Besar", "Furniture", "Dipinjam", "2026-12-05", "2026-12-07")
+        data = storage.muat_data()
+        updated_item = next(item for item in data if item["ID"] == "INV002")
+        self.assertEqual(updated_item["Nama Barang"], "Meja Kayu Besar")
+        self.assertEqual(updated_item["Tanggal Kembali"], "2026-12-07")
+
+    def test_cari_inventaris(self):
+        hasil = service.cari_inventaris("Proyektor")
         self.assertEqual(len(hasil), 1)
-        self.assertEqual(hasil[0]["nama"], "Proyektor Epson")
+        self.assertEqual(hasil[0]["ID"], "INV001")
 
-    def test_cari_inventaris_tidak_ditemukan(self):
-        # Menguji pencarian barang yang tidak ada
-        hasil = cari_inventaris(self.sample_data, "Gitar")
-        self.assertEqual(len(hasil), 0)
+    def test_hapus_inventaris(self):
+        service.hapus_inventaris("INV001")
+        data = storage.muat_data()
+        ids = [item["ID"] for item in data]
+        self.assertNotIn("INV001", ids)
 
-    def test_validasi_input_berhasil(self):
-        # Menguji input valid (nama terisi dan jenis dipilih)
-        valid, pesan = validasi_input_barang("Speaker Aktif", "Elektronik")
-        self.assertTrue(valid)
-        self.assertEqual(pesan, "Valid")
-
-    def test_validasi_input_kosong(self):
-        # Menguji validasi jika nama barang kosong
-        valid, pesan = validasi_input_barang("", "Elektronik")
-        self.assertFalse(valid)
-        self.assertEqual(pesan, "Nama barang tidak boleh kosong!")
-
-if __name__ == "__main__":
+if __name__ == '__main__':
     unittest.main()
